@@ -164,7 +164,7 @@ canvas.addEventListener('pointerdown', e => {
   audio();
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   if (Math.hypot(c.dx, c.dy) < 12) { c.ax = x; c.ay = y; c.dx = c.dy = 0; }  // 출렁이는 중이면 잡은 점 유지
-  Object.assign(c, { id: e.pointerId, sx: x, sy: y, ox: c.dx, oy: c.dy, tx: c.dx, ty: c.dy, far: 0, max: MAX_PULL });
+  Object.assign(c, { id: e.pointerId, sx: x, sy: y, ox: c.dx, oy: c.dy, tx: c.dx, ty: c.dy, far: 0, power: 0, max: MAX_PULL });
   canvas.classList.add('grab');
   wake();
 });
@@ -173,11 +173,13 @@ canvas.addEventListener('pointermove', e => {
   if (!c) return;
   const [x, y] = pos(e), mx = x - c.sx + c.ox, my = y - c.sy + c.oy;
   const len = Math.hypot(mx, my) || 1;
-  const inward = Math.max(0, (c.x < W / 2 ? mx : -mx) / len), up = Math.max(0, -my / len);
+  const fx = x - c.sx, fy = y - c.sy, fl = Math.hypot(fx, fy) || 1;
+  const inward = Math.max(0, (c.x < W / 2 ? fx : -fx) / fl), up = Math.max(0, -fy / fl);
   c.max = MAX_PULL * (1 - .5 * Math.min(1, Math.hypot(inward, up)));  // 눈·코 쪽으로는 덜 늘어남
   const d = c.max * (1 - Math.exp(-len / c.max));           // 멀리 당길수록 뻑뻑
   c.tx = mx / len * d; c.ty = my / len * d;
   c.far = Math.hypot(x - c.sx, y - c.sy);
+  c.power = 1 - Math.exp(-c.far / c.max);                   // 음성 단계는 손가락이 움직인 거리로만 결정
 });
 function release(e) {
   const c = cheeks.find(c => c.id === e.pointerId);
@@ -185,9 +187,8 @@ function release(e) {
   c.id = null;
   canvas.classList.toggle('grab', cheeks.some(c => c.id !== null));
   if (e.type !== 'pointerup') return wake();
-  const power = Math.min(Math.hypot(c.tx, c.ty) / c.max, 1);
   if (c.far < 25) c.vp += 9;           // 톡 누르면 볼만 말랑
-  speak(power);
+  speak(c.power);
   if (navigator.vibrate) navigator.vibrate(12);
   wake();
 }
