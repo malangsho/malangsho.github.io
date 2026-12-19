@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>말랑볼</title>
+<meta name="description" content="볼을 쭉 잡아당겨 보세요">
+<meta name="theme-color" content="#dabca4">
+<meta property="og:url" content="https://malangsho.github.io/">
+<meta property="og:title" content="말랑볼">
+<meta property="og:description" content="볼을 쭉 잡아당겨 보세요">
+<meta property="og:image" content="https://malangsho.github.io/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://malangsho.github.io/og.jpg">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<style>
+:root{--milk:#fff8ea;--choco:#5a382b;--skin:#dabca4}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:var(--skin)}
+body{position:fixed;inset:0;font-family:Jua,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--choco);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#stage{position:relative;height:100%;width:min(100vw,66vh);margin:0 auto;overflow:hidden}
+#face{position:absolute;top:0;left:0;width:100%;aspect-ratio:3/4;display:block;touch-action:none;cursor:grab;
+  background:center/cover;
+  -webkit-mask-image:linear-gradient(#000 84%,transparent);mask-image:linear-gradient(#000 84%,transparent)}
+#face.grab{cursor:grabbing}
+#foot{position:absolute;left:24px;right:24px;bottom:calc(22px + env(safe-area-inset-bottom));
+  display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+#msg{font-size:clamp(24px,7.4vmin,34px);line-height:1.25;word-break:keep-all}
+#mute{pointer-events:auto;flex:none;width:48px;height:48px;padding:11px;border:0;border-radius:50%;
+  background:var(--milk);color:var(--choco);cursor:pointer;touch-action:manipulation}
+#mute:focus-visible{outline:3px solid var(--choco);outline-offset:3px}
+#mute svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#mute[aria-pressed=true] .on,#mute[aria-pressed=false] .off{display:none}
+#msg[hidden]{display:block;visibility:hidden}
+</style>
+</head>
+<body>
+<main id="stage">
+  <canvas id="face" role="img" aria-label="컵을 든 사람의 얼굴 사진. 볼을 잡아당기면 늘어나요"></canvas>
+  <div id="foot">
+    <p id="msg">볼을 쭉<br>잡아당겨 보세요</p>
+    <button id="mute" aria-label="소리 끄기" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+  </div>
+</main>
+<script src="photo.js"></script>
+<script src="voices.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
