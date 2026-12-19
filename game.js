@@ -118,7 +118,10 @@ function audio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
   if (!ac) {
+    // 아이폰: 무음 스위치와 상관없이 미디어 소리로 재생 (iOS 16.4+)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
     ac = new AC();
+    ac.onstatechange = guide;
     out = ac.createGain(); out.gain.value = muted ? 0 : .8;
     const comp = ac.createDynamicsCompressor();
     out.connect(comp).connect(ac.destination);
@@ -126,18 +129,40 @@ function audio() {
   if (ac.state !== 'running') ac.resume().catch(() => {});
   return ac;
 }
+/* 아이폰은 '톡 누르기'에서만 소리를 허락하기도 해서, 켜질 때까지 손을 뗄 때마다 다시 시도 */
+function unlock() {
+  if (!audio() || ac.state === 'running') return;
+  const s = ac.createBufferSource();
+  s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0);
+}
+for (const t of ['touchend', 'click', 'keydown']) document.addEventListener(t, unlock, true);
+let pulled = false;
+function guide() {                     // 소리가 아직 막혀 있으면 안내
+  if (!pulled) return;
+  const blocked = ac && ac.state !== 'running' && !muted && !document.hidden;
+  msg.hidden = !blocked;
+  if (blocked) msg.innerHTML = '화면을 톡 누르면<br>소리가 나요';
+}
 const LEVELS = [['1', '1-1'], ['2', '2-1'], ['3'], ['4'], ['5'], ['6']];  // 약 → 강, 여러 개면 번갈아
-const STEPS = [.25, .42, .55, .67, .78];   // 다음 단계로 넘어가는 세기 (0~1)
+const STEPS = [.48, .58, .67, .74, .80];   // 다음 단계로 넘어가는 세기 (0~1). 사람이 보통 당기는 거리에 맞춤
 const bufs = {}, turn = LEVELS.map(() => 0);
-let playing = null;
+let playing = null, lastName = '';
 const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-if (Offline) for (const [name, b64] of Object.entries(VOICES)) {
+const decoder = Offline && new Offline(1, 1, 44100);
+if (decoder) for (const [name, b64] of Object.entries(VOICES)) {
   const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
-  new Offline(1, 1, 44100).decodeAudioData(bytes.buffer, b => { bufs[name] = b; }, () => console.error('음성을 읽지 못함:', name));
+  decoder.decodeAudioData(bytes.buffer, b => { bufs[name] = b; }, () => console.error('음성을 읽지 못함:', name));
 }
 function speak(power) {
-  const lv = STEPS.filter(s => power >= s).length;
-  const name = LEVELS[lv][turn[lv]++ % LEVELS[lv].length];
+  let lv = STEPS.filter(s => power >= s).length;
+  const choose = () => LEVELS[lv][turn[lv]++ % LEVELS[lv].length];
+  let name = choose();
+  if (name === lastName) {             // 같은 음성이 연달아 나오면 세기가 더 가까운 옆 단계로
+    const up = lv < 5 ? STEPS[lv] - power : 9, down = lv > 0 ? power - STEPS[lv - 1] : 9;
+    lv += up < down ? 1 : -1;
+    name = choose();
+  }
+  lastName = name;
   if (!audio() || !bufs[name]) return;
   const t = ac.currentTime;
   if (playing) {                       // 앞 음성은 끊고 새 음성만
@@ -160,7 +185,7 @@ const pick = (x, y) => cheeks.find(c => ((x - c.x) / c.rx) ** 2 + ((y - c.y) / c
 canvas.addEventListener('pointerdown', e => {
   const [x, y] = pos(e), c = pick(x, y);
   if (!c || c.id !== null) return;
-  touched = true; msg.hidden = true;
+  touched = true;
   audio();
   try { canvas.setPointerCapture(e.pointerId); } catch {}
   if (Math.hypot(c.dx, c.dy) < 12) { c.ax = x; c.ay = y; c.dx = c.dy = 0; }  // 출렁이는 중이면 잡은 점 유지
@@ -186,9 +211,10 @@ function release(e) {
   if (!c) return;
   c.id = null;
   canvas.classList.toggle('grab', cheeks.some(c => c.id !== null));
-  if (e.type !== 'pointerup') return wake();
+  if (e.type !== 'pointerup' && c.far < 25) return wake();   // 시스템이 끊은 당기기도 소리는 냄
   if (c.far < 25) c.vp += 9;           // 톡 누르면 볼만 말랑
   speak(c.power);
+  if (c.far >= 25) { pulled = true; setTimeout(guide, 400); }
   if (navigator.vibrate) navigator.vibrate(12);
   wake();
 }
@@ -199,6 +225,7 @@ mute.addEventListener('click', () => {
   mute.setAttribute('aria-pressed', muted);
   mute.setAttribute('aria-label', muted ? '소리 켜기' : '소리 끄기');
   if (out) out.gain.value = muted ? 0 : .8;
+  guide();
 });
 
 /* X 인앱 브라우저: 아래로 당겨 닫기, 확대, 길게 누르기 메뉴 막기 */
